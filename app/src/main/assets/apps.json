@@ -769,13 +769,12 @@
         "env": {
           "MARIADB_DATABASE": "romm",
           "MARIADB_USER": "romm",
-          "MARIADB_PASSWORD": "{{secret}}",
-          "MARIADB_ROOT_PASSWORD": "{{secret}}"
+          "MARIADB_PASSWORD": "{{secret}}"
         },
-        "args": [
-          "--innodb-use-native-aio=0",
-          "--innodb-buffer-pool-size=64M",
-          "--skip-name-resolve"
+        "run": [
+          "/bin/bash",
+          "-ec",
+          "mkdir -p /run/mysqld\nchown -R mysql:mysql /run/mysqld\n[ -d /var/lib/mysql/mysql ] || mariadb-install-db --skip-test-db\nchown -R mysql:mysql /var/lib/mysql\necho \"CREATE DATABASE IF NOT EXISTS ${MARIADB_DATABASE};\" > /tmp/homedroid-init.sql\necho \"CREATE USER IF NOT EXISTS '${MARIADB_USER}'@'%' IDENTIFIED BY '${MARIADB_PASSWORD}';\" >> /tmp/homedroid-init.sql\necho \"GRANT ALL PRIVILEGES ON ${MARIADB_DATABASE}.* TO '${MARIADB_USER}'@'%';\" >> /tmp/homedroid-init.sql\necho \"FLUSH PRIVILEGES;\" >> /tmp/homedroid-init.sql\nexec /usr/sbin/mariadbd --user=mysql --init-file=/tmp/homedroid-init.sql --innodb-use-native-aio=0 --innodb-buffer-pool-size=64M --skip-name-resolve"
         ],
         "binds": [
           [
