@@ -345,13 +345,17 @@ class ServerService : Service() {
         // Before anything talks to or starts a daemon: an orphaned one still holds its ports, locks and sockets.
         Leftovers.sweepOnce(this, paths) { Services.enabled(this, paths, cfg) }
         refreshAlpine(paths, alpine)
-        alpine.refreshShellRc()
         val gated = syncDomainsAndGate(paths, alpine, cfg)
+        val skipAppIds = gated + PausedApps.snapshot()
+        // The first proot probe in a process may take up to PROBE_TIMEOUT_MS (or hang on broken kernels, #311);
+        // start core services and publish supervisor first, then probe in the background and reconcile Alpine.
+        val deferAlpine = alpine.installed && !Alpine.hasCachedProotFlags()
         val next = Supervisor(
-            paths, Services.enabled(this, paths, cfg, skipAppIds = gated + PausedApps.snapshot()),
+            paths,
+            Services.enabled(this, paths, cfg, skipAppIds = skipAppIds, includeAlpine = !deferAlpine),
             rootSignal = RootChroot.stopHook(this), onExit = RootChroot.exitHook(this),
             beforeStart = RootChroot.handbackHook(this),
-            startWaits = Services.startWaits(this, paths, cfg, skipAppIds = gated + PausedApps.snapshot()),
+            startWaits = if (deferAlpine) emptyMap() else Services.startWaits(this, paths, cfg, skipAppIds = skipAppIds),
         )
         if (stopping) return
         ownedSupervisor = next
@@ -361,6 +365,11 @@ class ServerService : Service() {
         Root.get(this).refresh()
         // tailscaled keeps its own state, but settings changed while it was off still need applying.
         if (cfg.tailscaleEnabled) Thread({ runCatching { Tailscale(paths, cfg).apply() } }, "tailscale-up").apply { isDaemon = true; start() }
+        // Shell startup files are only for interactive terminals and can trigger the first proot probe.
+        Thread({
+            runCatching { alpine.refreshShellRc() }
+            if (deferAlpine && !stopping) worker.execute { reconcileNow() }
+        }, "alpine-probe").apply { isDaemon = true; start() }
     }
 
     /** Forgets [app]'s saved Tailscale Serve/Funnel route; returns whether there was one. */

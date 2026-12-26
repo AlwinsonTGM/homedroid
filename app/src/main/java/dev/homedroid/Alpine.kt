@@ -3,6 +3,7 @@ package dev.homedroid
 import android.content.Context
 import android.net.ConnectivityManager
 import android.system.Os
+import android.util.Log
 import java.io.File
 import java.io.IOException
 import java.net.HttpURLConnection
@@ -448,21 +449,35 @@ class Alpine(private val ctx: Context, private val paths: Paths) {
     }
 
     /** Probe fork and guest wall time once per process, preferring seccomp acceleration. */
-    private fun prootFlags(): Map<String, String> =
-        cachedProotFlags ?: AlpineClockCore.selectFlags(paths.libDir.name == "arm", ::probeProot)
-            .also { cachedProotFlags = it }
+    private fun prootFlags(): Map<String, String> {
+        cachedProotFlags?.let { return it }
+        synchronized(prootFlagsLock) {
+            cachedProotFlags?.let { return it }
+            return AlpineClockCore.selectFlagsWithStatus(paths.libDir.name == "arm", ::probeProot)
+                .also { cachedProotFlags = it }
+        }
+    }
 
-    private fun probeProot(flags: Map<String, String>): Boolean = try {
+    private fun probeProot(flags: Map<String, String>): AlpineClockCore.ProbeStatus = try {
         val pb = ProcessBuilder(command(listOf("/bin/sh", "-c", "/bin/true; /bin/true; date +%s")))
             .directory(paths.home).redirectErrorStream(true)
         pb.environment()["PROOT_LOADER"] = paths.exe("proot-loader")
         pb.environment()["PROOT_TMP_DIR"] = paths.tmp.path
         pb.environment().putAll(flags)
-        val p = pb.start()
-        val out = String(p.inputStream.readBytes())
-        AlpineClockCore.probePassed(p.waitFor(), out, System.currentTimeMillis())
+        val result = AlpineClockCore.runWithTimeout(pb.start(), AlpineClockCore.PROBE_TIMEOUT_MS)
+        if (result.timedOut) {
+            val label = if (flags.isEmpty()) "default" else flags.entries.joinToString(",") { "${it.key}=${it.value}" }
+            val msg = "proot probe ($label) timed out after ${AlpineClockCore.PROBE_TIMEOUT_MS}ms; falling back"
+            Log.w("Homedroid", msg)
+            Jobs.line(msg)
+            AlpineClockCore.ProbeStatus.TIMEOUT
+        } else if (result.exitCode != null && AlpineClockCore.probePassed(result.exitCode, result.output, System.currentTimeMillis())) {
+            AlpineClockCore.ProbeStatus.PASS
+        } else {
+            AlpineClockCore.ProbeStatus.FAIL
+        }
     } catch (_: IOException) {
-        false
+        AlpineClockCore.ProbeStatus.FAIL
     }
 
     private fun arch(): String = when (File(ctx.applicationInfo.nativeLibraryDir).name) {
@@ -493,6 +508,10 @@ class Alpine(private val ctx: Context, private val paths: Paths) {
 
         @Volatile
         private var cachedProotFlags: Map<String, String>? = null
+        private val prootFlagsLock = Any()
+
+        /** True once proot compatibility flags have been probed and cached for this process. */
+        fun hasCachedProotFlags(): Boolean = cachedProotFlags != null
 
         private val ANDROID_CA_DIRS = listOf("/apex/com.android.conscrypt/cacerts", "/system/etc/security/cacerts")
         private val BINDS = listOf("/dev", "/proc", "/sys")

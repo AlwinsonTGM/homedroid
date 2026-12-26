@@ -40,7 +40,7 @@ test('the ARM fallback hides the vDSO only on request and uses the same flags fo
     path.join(root, 'app/src/main/java/dev/homedroid/Alpine.kt'), 'utf8');
   assert.match(kt, /date \+%s/);
   assert.match(kt, /AlpineClockCore\.probePassed/);
-  assert.match(kt, /AlpineClockCore\.selectFlags\(paths\.libDir\.name == "arm"/);
+  assert.match(kt, /AlpineClockCore\.selectFlagsWithStatus\(paths\.libDir\.name == "arm"/);
   assert.match(kt, /pb\.environment\(\)\.putAll\(flags\)/);
   assert.match(kt, /putAll\(prootFlags\(\)\)/);
 });
