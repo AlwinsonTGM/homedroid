@@ -191,7 +191,7 @@ object RootChroot : RootFeature {
             return RootCore.Outcome.unsupported("the chroot check failed at: ${p.failed}")
         }
         ready = true
-        runCatching { File(dir(app), RootChrootCore.READY_FILE).writeText("1\n") }
+        runCatching { writeDurably(File(dir(app), RootChrootCore.READY_FILE), "1\n".toByteArray()) }
         // Daemons of an earlier app process that no longer exist: end them (gently, then for good).
         val keep = chrootDaemonNames()
         shell.run(RootChrootCore.sweepCommand(launcher, "TERM", keep), 10_000)

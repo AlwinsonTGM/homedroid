@@ -100,11 +100,38 @@ class RootChrootCoreTest {
 
     @Test fun chownOnlyTouchesWhatIsNotTheAppsAndStaysOnOneFilesystem() {
         val cmd = RootChrootCore.chownCommand(10293, listOf("/f/alpine", "/f/appdata"))
-        assertTrue(cmd.contains("find '/f/alpine' '/f/appdata' -xdev ! -user 10293 -exec sh -c"))
+        assertTrue(cmd.contains("find '/f/alpine' '/f/appdata' -xdev \\( ! -user 10293 -o ! -group 10293 \\) -exec sh -c"))
         assertTrue(cmd.contains("chown -h 10293:10293"))
         assertTrue(cmd.contains("chcon -h"))
         assertTrue(cmd.contains("ls -Zd '/f/alpine'"))
         assertEquals("true", RootChrootCore.chownCommand(1, emptyList()))
+    }
+
+    @Test fun chownFindPredicateParsesAndMatchesMismatchingOwnerOrGroup() {
+        val dir = tmp.newFolder("chown-find")
+        val sample = dir.resolve("file").apply { writeText("x") }
+        val (uRc, uOut) = sh("-c", "id -u")
+        val (gRc, gOut) = sh("-c", "id -g")
+        assertEquals(0, uRc)
+        assertEquals(0, gRc)
+        val myUid = uOut.trim().toInt()
+        val myGid = gOut.trim().toInt()
+
+        fun runFind(uid: Int): Pair<Int, String> {
+            val findLine = RootChrootCore.chownCommand(uid, listOf(dir.path)).lineSequence().last()
+            val probeLine = findLine.substringBefore(" -exec ") + " -print"
+            return sh("-c", probeLine)
+        }
+
+        val (otherRc, otherOut) = runFind(myUid + 1)
+        assertEquals(otherOut, 0, otherRc)
+        assertTrue(otherOut, otherOut.lines().any { it == sample.path })
+
+        if (myUid == myGid) {
+            val (sameRc, sameOut) = runFind(myUid)
+            assertEquals(sameOut, 0, sameRc)
+            assertEquals("", sameOut.trim())
+        }
     }
 
     @Test fun parsesTheProbeOutput() {

@@ -174,16 +174,17 @@ object RootChrootCore {
             aliases.joinToString(" ") { RootCore.quote(it) }
 
     /**
-     * Gives files a root daemon created back to the app. Only what is not owned by [uid] is touched, and `-xdev`
-     * keeps `find` inside the one filesystem, so nothing mounted into the folders (storage volumes) is followed.
-     * Needed because proot, running as the app, can't write files owned by root, and nor can the app delete them.
+     * Gives files a root daemon created back to the app. Only what is not owned by user and group [uid] is touched,
+     * and `-xdev` keeps `find` inside the one filesystem, so nothing mounted into the folders (storage volumes) is
+     * followed. Needed because proot, running as the app, can't write files owned by root, and nor can the app delete
+     * them.
      */
     fun chownCommand(uid: Int, dirs: Collection<String>): String {
         val roots = dirs.joinToString(" ") { RootCore.quote(it) }
         // The context of the first folder is what the app's own files have (including its categories).
         val first = dirs.firstOrNull() ?: return "true"
         return "ctx=\$(ls -Zd ${RootCore.quote(first)} | cut -d' ' -f1)\n" +
-            "find $roots -xdev ! -user $uid -exec sh -c 'chown -h $uid:$uid \"\$@\"; [ -n \"\$0\" ] && chcon -h \"\$0\" \"\$@\"' \"\$ctx\" {} +"
+            "find $roots -xdev \\( ! -user $uid -o ! -group $uid \\) -exec sh -c 'chown -h $uid:$uid \"\$@\"; [ -n \"\$0\" ] && chcon -h \"\$0\" \"\$@\"' \"\$ctx\" {} +"
     }
 
     // ---- probe --------------------------------------------------------------------------------

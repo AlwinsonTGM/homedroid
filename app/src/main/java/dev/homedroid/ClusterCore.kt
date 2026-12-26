@@ -12,8 +12,11 @@ import java.io.FileOutputStream
 import java.math.BigInteger
 import java.net.InetAddress
 import java.net.InetSocketAddress
+import java.nio.channels.FileChannel
 import java.nio.file.Files
+import java.nio.file.Path
 import java.nio.file.StandardCopyOption
+import java.nio.file.StandardOpenOption
 import java.net.Socket
 import java.security.KeyFactory
 import java.security.KeyPairGenerator
@@ -35,17 +38,27 @@ import javax.net.ssl.X509TrustManager
 
 /**
  * Replaces [file] with [bytes] through a temporary file that reaches the disk before the
- * rename, so losing power right after leaves either the old contents or the new, never an
- * empty file.
+ * rename, and fsyncs the parent directory after the rename, so losing power right after leaves
+ * either the old contents or the new, never an empty file.
  */
 fun writeDurably(file: File, bytes: ByteArray): Boolean {
     val tmp = File(file.path + ".tmp")
     return try {
         FileOutputStream(tmp).use { it.write(bytes); it.fd.sync() }
         Files.move(tmp.toPath(), file.toPath(), StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
+        syncParentDir(file.absoluteFile.parentFile?.toPath())
         true
     } catch (_: IOException) {
         false
+    }
+}
+
+internal fun syncParentDir(parent: Path?) {
+    if (parent == null) return
+    try {
+        FileChannel.open(parent, StandardOpenOption.READ).use { it.force(true) }
+    } catch (_: IOException) {
+        // Non-POSIX filesystems (e.g. Windows) may refuse to open or fsync a directory.
     }
 }
 

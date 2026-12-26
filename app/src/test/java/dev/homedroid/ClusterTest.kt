@@ -190,4 +190,16 @@ class ClusterTest {
         assertEquals("two", f.readText())
         assertEquals(listOf("state.json"), dir.list()!!.toList())
     }
+
+    @Test fun durableWriteReturnsFalseWhenParentDirectoryIsMissing() {
+        val missing = java.io.File(tmp.root, "no-such-dir/state.json")
+        assertFalse(writeDurably(missing, "one".toByteArray()))
+        assertFalse(missing.exists())
+    }
+
+    @Test fun syncParentDirHandlesNullExistingAndMissingPaths() {
+        syncParentDir(null)
+        syncParentDir(tmp.newFolder("sync-ok").toPath())
+        syncParentDir(java.io.File(tmp.root, "sync-missing").toPath())
+    }
 }
