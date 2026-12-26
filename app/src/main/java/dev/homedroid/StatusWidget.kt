@@ -153,12 +153,15 @@ class StatusWidget : AppWidgetProvider() {
                 phones += WidgetModel.phone(m.optString("name"), m.optBoolean("online"), s?.optInt("battery") ?: -1, temp, s?.optBoolean("charging") == true)
             }
             val paths = Paths(ctx)
+            val cfg = Config(ctx)
             val apps = Apps(ctx, paths).catalog
             val deploys = try { Deploys(ctx, paths).all() } catch (_: Exception) { emptyList() }
-            services = WidgetModel.services(ServerService.supervisor?.daemons.orEmpty()
-                .map { Triple(WidgetModel.label(it.spec.name, apps, deploys), it.state.name.lowercase(), it.restarts) })
+            services = WidgetModel.services(
+                ServiceDisplayCore.visible(ServerService.supervisor?.daemons.orEmpty(), cfg.sshEnabled) { it.spec.name }
+                    .map { Triple(WidgetModel.label(it.spec.name, apps, deploys), it.state.name.lowercase(), it.restarts) }
+            )
             status = WidgetModel.status(running, ServerService.active, services)
-            url = dev.ips.firstOrNull()?.let { "http://$it:${Config(ctx).dashboardPort}" }
+            url = dev.ips.firstOrNull()?.let { "http://$it:${cfg.dashboardPort}" }
         }
     }
 

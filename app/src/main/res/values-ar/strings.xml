@@ -163,6 +163,7 @@
     <string name="state_starting">قيد البدء</string>
     <string name="state_stopped">متوقف</string>
     <string name="state_retrying">يعيد المحاولة</string>
+    <string name="state_off">متوقف</string>
     <!-- \u200F (right-to-left mark) makes the pair read "SSH and SFTP" from the right. -->
     <string name="service_ssh">\u200FSSH وSFTP</string>
     <string name="service_web">استضافة الويب</string>

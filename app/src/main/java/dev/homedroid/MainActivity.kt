@@ -282,10 +282,11 @@ class MainActivity : MobileActivity() {
 
     private fun serviceSheet(name: String) {
         val d = ServerService.supervisor?.daemons?.firstOrNull { it.spec.name == name } ?: return
+        val sshEnabled = cfg.sshEnabled
         val s = design.sheet(serviceName(name))
-        val (label, tone) = stateOf(d)
+        val (label, tone) = stateOf(d, sshEnabled)
         s.body.addView(design.pill(label, tone).view, design.lp(-2, -2, top = Space.XS))
-        if (d.restarts > 0) s.body.addView(design.text(resources.getQuantityString(R.plurals.home_restarted_since, d.restarts, d.restarts),
+        if (d.restarts > 0 && ServiceDisplayCore.showRestarts(name, sshEnabled)) s.body.addView(design.text(resources.getQuantityString(R.plurals.home_restarted_since, d.restarts, d.restarts),
             TypeStyle.BodyMedium, p.onSurfaceVariant), design.lp(top = Space.MD))
         s.body.addView(design.text(getString(R.string.home_recent_output), TypeStyle.TitleSmall), design.lp(top = Space.LG, bottom = Space.SM))
         s.body.addView(logBox(d.log.tail(60).joinToString("\n").ifEmpty { getString(R.string.home_no_output) }))
@@ -434,7 +435,10 @@ class MainActivity : MobileActivity() {
         overlay.findViewWithTag<TextView>("time")?.setTextIfChanged(android.text.format.DateFormat.getTimeFormat(this).format(java.util.Date()))
         val sv = ServerService.supervisor
         val state = when {
-            sv != null -> getString(R.string.home_server_online, sv.daemons.count { it.state == Supervisor.State.RUNNING })
+            sv != null -> getString(
+                R.string.home_server_online,
+                ServiceDisplayCore.summarize(sv.daemons, cfg.sshEnabled, { it.spec.name }, { it.state.name }).running,
+            )
             ServerService.active -> getString(R.string.home_server_starting)
             else -> getString(R.string.home_server_off)
         }
@@ -465,10 +469,12 @@ class MainActivity : MobileActivity() {
 
     private fun refresh() {
         val sv = ServerService.supervisor
-        val daemons = sv?.daemons.orEmpty()
+        val sshEnabled = cfg.sshEnabled
+        val daemons = ServiceDisplayCore.visible(sv?.daemons.orEmpty(), sshEnabled) { it.spec.name }
         val online = sv != null
-        val running = daemons.count { it.state == Supervisor.State.RUNNING }
-        val trouble = daemons.count { it.state == Supervisor.State.BACKOFF }
+        val counts = ServiceDisplayCore.summarize(daemons, sshEnabled, { it.spec.name }, { it.state.name })
+        val running = counts.running
+        val trouble = counts.retrying
         when {
             online && trouble > 0 -> status.set(getString(R.string.home_needs_attention), Tone.Warning)
             online -> status.set(getString(R.string.home_online), Tone.Success)
@@ -476,8 +482,8 @@ class MainActivity : MobileActivity() {
             else -> status.set(getString(R.string.home_offline), Tone.Neutral)
         }
         summary.setTextIfChanged(when {
-            online && daemons.isEmpty() -> getString(R.string.home_summary_none)
-            online -> getString(R.string.home_summary_running, running, daemons.size) + if (trouble > 0) " · " + getString(R.string.home_summary_retrying, trouble) else ""
+            online && counts.total == 0 -> getString(R.string.home_summary_none)
+            online -> getString(R.string.home_summary_running, running, counts.total) + if (trouble > 0) " · " + getString(R.string.home_summary_retrying, trouble) else ""
             ServerService.active -> getString(R.string.home_summary_preparing)
             else -> getString(R.string.home_summary_off)
         })
@@ -506,9 +512,13 @@ class MainActivity : MobileActivity() {
         servicesEmpty.setVisibleIfChanged(daemons.isEmpty())
         for (d in daemons) {
             val (row, pill) = serviceRows[d.spec.name] ?: continue
-            val (label, tone) = stateOf(d)
+            val (label, tone) = stateOf(d, sshEnabled)
             pill.set(label, tone)
-            row.setSupporting(if (d.restarts > 0) resources.getQuantityString(R.plurals.home_restarts_short, d.restarts, d.restarts) else null)
+            row.setSupporting(
+                if (d.restarts > 0 && ServiceDisplayCore.showRestarts(d.spec.name, sshEnabled))
+                    resources.getQuantityString(R.plurals.home_restarts_short, d.restarts, d.restarts)
+                else null
+            )
         }
     }
 
@@ -597,12 +607,14 @@ class MainActivity : MobileActivity() {
         else -> "$bps B/s"
     }
 
-    private fun stateOf(d: Supervisor.Daemon): Pair<String, Tone> = when (d.state) {
-        Supervisor.State.RUNNING -> getString(R.string.state_running) to Tone.Success
-        Supervisor.State.STARTING -> getString(R.string.state_starting) to Tone.Primary
-        Supervisor.State.STOPPED -> getString(R.string.state_stopped) to Tone.Neutral
-        Supervisor.State.BACKOFF -> getString(R.string.state_retrying) to Tone.Error
-    }
+    private fun stateOf(d: Supervisor.Daemon, sshEnabled: Boolean): Pair<String, Tone> =
+        when (ServiceDisplayCore.displayState(d.spec.name, d.state.name, sshEnabled)) {
+            ServiceDisplayCore.State.RUNNING -> getString(R.string.state_running) to Tone.Success
+            ServiceDisplayCore.State.STARTING -> getString(R.string.state_starting) to Tone.Primary
+            ServiceDisplayCore.State.STOPPED -> getString(R.string.state_stopped) to Tone.Neutral
+            ServiceDisplayCore.State.RETRYING -> getString(R.string.state_retrying) to Tone.Error
+            ServiceDisplayCore.State.OFF -> getString(R.string.state_off) to Tone.Neutral
+        }
 
     private fun iconFor(name: String) = when (name) {
         "sshd" -> Icon.Terminal

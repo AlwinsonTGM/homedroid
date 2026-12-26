@@ -153,6 +153,7 @@
     <string name="state_starting">시작 중</string>
     <string name="state_stopped">중지됨</string>
     <string name="state_retrying">재시도 중</string>
+    <string name="state_off">꺼짐</string>
     <string name="service_ssh">SSH 및 SFTP</string>
     <string name="service_web">웹 호스팅</string>
     <string name="service_cloudflare">Cloudflare Tunnel</string>

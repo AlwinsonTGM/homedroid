@@ -153,6 +153,7 @@
     <string name="state_starting">啟動中</string>
     <string name="state_stopped">已停止</string>
     <string name="state_retrying">重試中</string>
+    <string name="state_off">已關閉</string>
     <string name="service_ssh">SSH 與 SFTP</string>
     <string name="service_web">網站代管</string>
     <string name="service_cloudflare">Cloudflare Tunnel</string>

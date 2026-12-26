@@ -145,6 +145,7 @@
     <string name="state_starting">Запуск</string>
     <string name="state_stopped">Зупинено</string>
     <string name="state_retrying">Повторна спроба</string>
+    <string name="state_off">Вимкнено</string>
     <string name="service_ssh">SSH та SFTP</string>
     <string name="service_web">Веб-хостинг</string>
     <string name="service_cloudflare">Cloudflare Tunnel</string>

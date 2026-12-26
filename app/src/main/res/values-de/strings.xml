@@ -155,6 +155,7 @@
     <string name="state_starting">Startet</string>
     <string name="state_stopped">Gestoppt</string>
     <string name="state_retrying">Neuer Versuch</string>
+    <string name="state_off">Aus</string>
     <string name="service_ssh">SSH &amp; SFTP</string>
     <string name="service_web">Web-Hosting</string>
     <string name="service_cloudflare">Cloudflare Tunnel</string>

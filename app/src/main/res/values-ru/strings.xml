@@ -159,6 +159,7 @@
     <string name="state_starting">Запускается</string>
     <string name="state_stopped">Остановлен</string>
     <string name="state_retrying">Повтор</string>
+    <string name="state_off">Выкл</string>
     <string name="service_ssh">SSH и SFTP</string>
     <string name="service_web">Веб-хостинг</string>
     <string name="service_cloudflare">Cloudflare Tunnel</string>
